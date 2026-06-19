@@ -263,7 +263,9 @@ const ContentDataProvider: ParentComponent = (props) => {
       createEffect(
         on(
           () => contentGroups[contentGroupId],
-          () => {
+          (group) => {
+            if (!group) return;
+
             const contentPiecesSubscription = client.contentPieces.changes.subscribe(
               { contentGroupId },
               {

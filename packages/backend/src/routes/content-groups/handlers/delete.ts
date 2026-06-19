@@ -13,7 +13,7 @@ import {
   getVersionsCollection,
   getContentVersionsCollection
 } from "#collections";
-import { publishContentGroupEvent } from "#events";
+import { publishContentGroupEvent, publishContentPieceEvent } from "#events";
 import { errors } from "#lib/errors";
 import { UnderscoreID } from "#lib/mongo";
 
@@ -69,11 +69,11 @@ const handler = async (
     .map(({ _id }) => _id)
     .toArray();
   const deletedContentGroupIds = [contentGroupId, ...nestedContentGroups];
-  const contentPieceIds = await contentPiecesCollection
+  const contentPiecesWithGroup = await contentPiecesCollection
     .find({ contentGroupId: { $in: deletedContentGroupIds } })
-    .project({ _id: true })
-    .map(({ _id }) => _id)
+    .project({ _id: true, contentGroupId: true })
     .toArray();
+  const contentPieceIds = contentPiecesWithGroup.map(({ _id }) => _id);
 
   await contentGroupsCollection.deleteMany({
     _id: { $in: deletedContentGroupIds },
@@ -104,6 +104,13 @@ const handler = async (
     action: "delete",
     userId: `${ctx.auth.userId}`,
     data: input
+  });
+  contentPiecesWithGroup.forEach(({ _id, contentGroupId: pieceContentGroupId }) => {
+    publishContentPieceEvent(ctx, `${pieceContentGroupId}`, {
+      action: "delete",
+      userId: `${ctx.auth.userId}`,
+      data: { id: `${_id}` }
+    });
   });
   ctx.fastify.routeCallbacks.run("contentGroups.delete", ctx, {
     contentGroup,
