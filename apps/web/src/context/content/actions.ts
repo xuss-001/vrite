@@ -67,8 +67,9 @@ const createContentActions = ({
   };
   const deleteContentGroup: ContentActions["deleteContentGroup"] = (data) => {
     const parentId = contentGroups[data.id]?.ancestors.at(-1) || "";
+    const deletedGroupIds: string[] = [];
+    const deletedPieceIds: string[] = [];
 
-    // Update parent group
     if (contentLevels[parentId]) {
       setContentLevels(parentId, "groups", (groups) => {
         return groups.filter((groupId) => groupId !== data.id);
@@ -84,28 +85,46 @@ const createContentActions = ({
     collapseContentLevel(data.id);
 
     if (contentGroups[data.id]) {
-      const deleteNestedContentGroups = (groupId: string): void => {
+      const collectDeletedIds = (groupId: string): void => {
         const group = contentGroups[groupId];
 
         if (!group) return;
 
+        deletedGroupIds.push(groupId);
+
         if (contentLevels[groupId]) {
-          setContentPieces(contentLevels[groupId]?.pieces || [], undefined);
-          setContentLevels(groupId, undefined);
+          deletedPieceIds.push(...(contentLevels[groupId]?.pieces || []));
         }
 
         group.descendants.forEach((descendantId) => {
-          const descendant = contentGroups[descendantId];
-
-          if (descendant) {
-            setContentGroups(descendantId, undefined);
-            deleteNestedContentGroups(descendantId);
-          }
+          collectDeletedIds(descendantId);
         });
       };
 
-      deleteNestedContentGroups(data.id);
+      collectDeletedIds(data.id);
     }
+
+    for (const pieceId in contentPieces) {
+      const piece = contentPieces[pieceId];
+
+      if (piece && deletedGroupIds.includes(piece.contentGroupId)) {
+        deletedPieceIds.push(pieceId);
+      }
+    }
+
+    const uniqueDeletedPieceIds = [...new Set(deletedPieceIds)];
+
+    deletedGroupIds.forEach((groupId) => {
+      setContentGroups(groupId, undefined);
+
+      if (contentLevels[groupId]) {
+        setContentLevels(groupId, undefined);
+      }
+    });
+
+    uniqueDeletedPieceIds.forEach((pieceId) => {
+      setContentPieces(pieceId, undefined);
+    });
 
     if (activeContentPieceId() && !contentPieces[activeContentPieceId()!]) {
       navigate(location.pathname.includes("editor") ? "/editor" : "/", { replace: true });
