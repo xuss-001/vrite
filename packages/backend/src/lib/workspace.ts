@@ -230,7 +230,6 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
   );
 
   await Promise.all([
-    workspacesCollection.deleteOne({ _id: workspaceId }),
     workspaceSettingsCollection.deleteOne({ workspaceId }),
     rolesCollection.deleteMany({ workspaceId }),
     workspaceMembershipsCollection.deleteMany({ workspaceId }),
@@ -255,6 +254,8 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
     fastify.search.deleteTenant(workspaceId),
     fastify.billing.deleteCustomer(`${workspaceId}`)
   ]);
+
+  await workspacesCollection.deleteOne({ _id: workspaceId });
 
   await updateSessionWorkspace(ctx, `${workspaceId}`);
 };
