@@ -58,7 +58,7 @@ const contentPiecesRouter = router({
   delete: authenticatedProcedure
     .meta({
       openapi: { method: "DELETE", path: basePath, protect: true },
-      permissions: { session: ["manageDashboard"], token: ["contentPieces:read"] }
+      permissions: { session: ["manageDashboard"], token: ["contentPieces:write"] }
     })
     .input(deleteContentPiece.inputSchema)
     .output(z.void())

@@ -56,7 +56,7 @@ const snippetsRouter = router({
   delete: authenticatedProcedure
     .meta({
       openapi: { method: "DELETE", path: basePath, protect: true },
-      permissions: { session: ["editSnippets"], token: ["snippets:read"] }
+      permissions: { session: ["editSnippets"], token: ["snippets:write"] }
     })
     .input(deleteSnippet.inputSchema)
     .output(z.void())
