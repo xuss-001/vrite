@@ -10,13 +10,14 @@ import {
   mdiEye,
   mdiClose,
   mdiInformationOutline,
-  mdiCodeJson
+  mdiCodeJson,
+  mdiFileDocumentOutline
 } from "@mdi/js";
 import dayjs from "dayjs";
 import CustomParseFormat from "dayjs/plugin/customParseFormat";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { Image } from "#lib/editor";
-import { Card, IconButton, Dropdown, Loader } from "#components/primitives";
+import { Card, IconButton, Dropdown, Loader, Button, Icon } from "#components/primitives";
 import {
   useConfirmationModal,
   App,
@@ -35,7 +36,7 @@ dayjs.extend(CustomParseFormat);
 const ContentPieceView: Component = () => {
   const hostConfig = useHostConfig();
   const { notify } = useNotifications();
-  const { activeContentPieceId, activeVariantId, contentPieces, contentActions } = useContentData();
+  const { activeContentPieceId, activeVariantId, contentPieces, contentActions, activeContentPieceError, setActiveContentPieceError } = useContentData();
   const client = useClient();
   const { setStorage } = useLocalStorage();
   const { confirmDelete } = useConfirmationModal();
@@ -118,11 +119,44 @@ const ContentPieceView: Component = () => {
 
   return (
     <Show
-      when={!activeContentPieceId.loading && activeContentPiece()}
+      when={!activeContentPieceId.loading && !activeContentPieceError() && activeContentPiece()}
       fallback={
-        <div class="flex h-full w-full justify-center items-center">
-          <Loader />
-        </div>
+        <Show
+          when={activeContentPieceError()}
+          fallback={
+            <div class="flex h-full w-full justify-center items-center">
+              <Loader />
+            </div>
+          }
+        >
+          <div class="flex flex-col items-center justify-center w-full h-full gap-4 p-8">
+            <Icon
+              path={mdiFileDocumentOutline}
+              class="h-16 w-16 text-gray-400 dark:text-gray-500"
+            />
+            <div class="text-center">
+              <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                Article not found
+              </h2>
+              <p class="text-gray-500 dark:text-gray-400 mb-6">
+                This article may have been deleted or you don&apos;t have access to it.
+              </p>
+              <Button
+                variant="text"
+                color="primary"
+                onClick={() => {
+                  setActiveContentPieceError(null);
+                  setStorage((storage) => ({
+                    ...storage,
+                    sidePanelView: ""
+                  }));
+                }}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </Show>
       }
     >
       <Card

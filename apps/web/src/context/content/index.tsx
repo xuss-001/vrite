@@ -31,11 +31,13 @@ interface ContentDataContextData {
   contentActions: ContentActions;
   contentLoader: ContentLoader;
   activeContentPieceId: InitializedResource<string | null>;
+  activeContentPieceError(): string | null;
   activeContentGroupId(): string | null;
   activeVariantId(): string | null;
   expandedContentLevels(): string[];
   setActiveContentGroupId(contentGroupId: string | null): void;
   setActiveVariantId(variantId: string | null): void;
+  setActiveContentPieceError(error: string | null): void;
   expandContentLevel(contentGroupId: string): void;
   collapseContentLevel(contentGroupId: string): void;
 }
@@ -57,6 +59,7 @@ const ContentDataProvider: ParentComponent = (props) => {
   const [contentPieces, setContentPieces] = createStore<
     Record<string, App.ExtendedContentPieceWithAdditionalData<"order" | "coverWidth"> | undefined>
   >({});
+  const [activeContentPieceError, setActiveContentPieceError] = createSignal<string | null>(null);
   const activeVariantId = (): string | null => {
     return storage().activeVariantId || null;
   };
@@ -291,6 +294,11 @@ const ContentDataProvider: ParentComponent = (props) => {
       );
     }
   });
+  createEffect(
+    on(activeContentPieceId, () => {
+      setActiveContentPieceError(null);
+    })
+  );
   createEffect((cancelPreviousRequest) => {
     if (typeof cancelPreviousRequest === "function") {
       cancelPreviousRequest();
@@ -315,7 +323,7 @@ const ContentDataProvider: ParentComponent = (props) => {
         setContentPieces(id, contentPiece);
       })
       .catch(() => {
-        navigate(location.pathname.includes("editor") ? "/editor" : "/", { replace: true });
+        setActiveContentPieceError("notFound");
       });
 
     return () => controller.abort();
@@ -342,8 +350,10 @@ const ContentDataProvider: ParentComponent = (props) => {
         expandedContentLevels,
         activeContentGroupId,
         activeContentPieceId,
+        activeContentPieceError,
         activeVariantId,
         setActiveContentGroupId,
+        setActiveContentPieceError,
         setActiveVariantId,
         expandContentLevel,
         collapseContentLevel
