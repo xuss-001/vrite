@@ -8,12 +8,49 @@ import { toEntryID, toCollectionID } from "#web/lib/id";
 import { LexoRank } from "lexorank";
 import { Accessor } from "solid-js";
 import { createAsync, query } from "@solidjs/router";
+import { ORPCError } from "@orpc/client";
 
 const explorerTreeQuery = query(async () => {
   const explorerTree = await client.sync.getExplorerTree();
 
   return explorerTree;
 }, "explorerTree");
+
+const isNetworkError = (error: unknown): boolean => {
+  return !(error instanceof ORPCError);
+};
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const withRetry = async <T>(
+  fn: () => Promise<T>,
+  options: {
+    maxRetries?: number;
+    initialDelay?: number;
+    shouldRetry?: (error: unknown) => boolean;
+  } = {}
+): Promise<T> => {
+  const { maxRetries = 3, initialDelay = 1000, shouldRetry = isNetworkError } = options;
+
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+
+      if (attempt === maxRetries || !shouldRetry(error)) {
+        throw error;
+      }
+
+      const delayMs = initialDelay * Math.pow(2, attempt);
+      await delay(delayMs);
+    }
+  }
+
+  throw lastError;
+};
 const useWorkspaceContent = (workspaceID: Accessor<string>) => {
   const explorerTree = createAsync(() => explorerTreeQuery());
   const entriesCollection = new LocalDBCollection<Entry>({
@@ -82,11 +119,15 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
     entriesCollection.insert(tempEntry);
 
     try {
-      const createdEntry = await client.entries.create({
-        order: tempEntry.order,
-        name: tempEntry.name,
-        collectionID: tempEntry.collectionID
-      });
+      const createdEntry = await withRetry(
+        () =>
+          client.entries.create({
+            order: tempEntry.order,
+            name: tempEntry.name,
+            collectionID: tempEntry.collectionID
+          }),
+        { shouldRetry: isNetworkError }
+      );
 
       entriesCollection.removeOne({ id: tempEntry.id });
       entriesCollection.insert(createdEntry);
@@ -111,11 +152,15 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
     collectionsCollection.insert(tempCollection);
 
     try {
-      const createdCollection = await client.collections.create({
-        name: tempCollection.name,
-        ancestors: tempCollection.ancestors,
-        descendants: tempCollection.descendants
-      });
+      const createdCollection = await withRetry(
+        () =>
+          client.collections.create({
+            name: tempCollection.name,
+            ancestors: tempCollection.ancestors,
+            descendants: tempCollection.descendants
+          }),
+        { shouldRetry: isNetworkError }
+      );
 
       collectionsCollection.removeOne({ id: tempCollection.id });
       collectionsCollection.insert(createdCollection);
@@ -132,7 +177,10 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
 
     const updated = { ...original, ...props };
     collectionsCollection.updateOne({ id: collectionID }, { $set: props });
-    client.collections.update(updated).catch((error) => {
+
+    withRetry(() => client.collections.update(updated), {
+      shouldRetry: isNetworkError
+    }).catch((error) => {
       collectionsCollection.updateOne({ id: collectionID }, { $set: original });
     });
   };
@@ -144,8 +192,71 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
     const updated = { ...original, ...props };
 
     entriesCollection.updateOne({ id: entryID }, { $set: props });
-    client.entries.update(updated).catch((error) => {
+
+    withRetry(() => client.entries.update(updated), {
+      shouldRetry: isNetworkError
+    }).catch((error) => {
       entriesCollection.updateOne({ id: entryID }, { $set: original });
+    });
+  };
+  const moveCollection = (collectionID: string, newParentID: string | null) => {
+    const original = getCollection(collectionID);
+    if (!original) return;
+
+    const updatedAncestors = newParentID
+      ? [...(getCollection(newParentID)?.ancestors || []), newParentID]
+      : [];
+    const updated = { ...original, ancestors: updatedAncestors };
+
+    collectionsCollection.updateOne(
+      { id: collectionID },
+      { $set: { ancestors: updatedAncestors } }
+    );
+
+    withRetry(
+      () =>
+        client.collections.move({
+          id: collectionID,
+          newParentID
+        }),
+      { shouldRetry: isNetworkError }
+    ).catch(() => {
+      collectionsCollection.updateOne(
+        { id: collectionID },
+        { $set: { ancestors: original.ancestors } }
+      );
+    });
+  };
+  const moveEntry = (
+    entryID: string,
+    options: { collectionID?: string | null; order?: string }
+  ) => {
+    const original = getEntry(entryID);
+    if (!original) return;
+
+    const updated: Partial<Entry> = {};
+    if (options.collectionID !== undefined) {
+      updated.collectionID = options.collectionID ?? undefined;
+    }
+    if (options.order !== undefined) {
+      updated.order = options.order;
+    }
+
+    entriesCollection.updateOne({ id: entryID }, { $set: updated });
+
+    withRetry(
+      () =>
+        client.entries.move({
+          id: entryID,
+          order: options.order || original.order,
+          collectionID: options.collectionID
+        }),
+      { shouldRetry: isNetworkError }
+    ).catch(() => {
+      entriesCollection.updateOne(
+        { id: entryID },
+        { $set: { collectionID: original.collectionID, order: original.order } }
+      );
     });
   };
   const deleteCollections = (collectionIDs: string[]) => {};
@@ -163,6 +274,8 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
     createCollection,
     updateCollection,
     updateEntry,
+    moveCollection,
+    moveEntry,
     deleteCollections,
     deleteEntries
   };
