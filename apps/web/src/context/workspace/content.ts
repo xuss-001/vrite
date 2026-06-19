@@ -4,7 +4,7 @@ import { Collection, Entry, client } from "#web/lib/client";
 import solidReactivityAdapter from "@signaldb/solid";
 import { useConnectivitySignal } from "@solid-primitives/connectivity";
 import { ObjectId } from "bson";
-import { toEntryID } from "#web/lib/id";
+import { toEntryID, toCollectionID } from "#web/lib/id";
 import { LexoRank } from "lexorank";
 import { Accessor } from "solid-js";
 import { createAsync, query } from "@solidjs/router";
@@ -72,36 +72,59 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
   const getEntry = (id: string) => {
     return entriesCollection.findOne({ id });
   };
-  const createEntry = (collectionID?: string): Entry => {
-    const entry: Entry = {
+  const createEntry = async (collectionID?: string): Promise<Entry> => {
+    const tempEntry: Entry = {
       id: toEntryID(new ObjectId()),
       order: `${LexoRank.min()}`,
       name: "Untitled",
       collectionID
     };
-    entriesCollection.insert(entry);
-    client.entries.create(entry).catch((error) => {
-      entriesCollection.removeOne({ id: entry.id });
-    });
+    entriesCollection.insert(tempEntry);
 
-    return entry;
+    try {
+      const createdEntry = await client.entries.create({
+        order: tempEntry.order,
+        name: tempEntry.name,
+        collectionID: tempEntry.collectionID
+      });
+
+      entriesCollection.removeOne({ id: tempEntry.id });
+      entriesCollection.insert(createdEntry);
+
+      return createdEntry;
+    } catch (error) {
+      entriesCollection.removeOne({ id: tempEntry.id });
+      throw error;
+    }
   };
-  const createCollection = (collectionID?: string): Collection => {
-    const collection: Collection = {
-      id: toEntryID(new ObjectId()),
+  const createCollection = async (collectionID?: string): Promise<Collection> => {
+    const ancestors = collectionID
+      ? [...(getCollection(collectionID)?.ancestors || []), collectionID]
+      : [];
+    const tempCollection: Collection = {
+      id: toCollectionID(new ObjectId()),
       name: "Untitled",
       descendants: [],
-      ancestors: collectionID
-        ? [...(getCollection(collectionID)?.ancestors || []), collectionID]
-        : []
+      ancestors
     };
 
-    collectionsCollection.insert(collection);
-    client.collections.create(collection).catch((error) => {
-      collectionsCollection.removeOne({ id: collection.id });
-    });
+    collectionsCollection.insert(tempCollection);
 
-    return collection;
+    try {
+      const createdCollection = await client.collections.create({
+        name: tempCollection.name,
+        ancestors: tempCollection.ancestors,
+        descendants: tempCollection.descendants
+      });
+
+      collectionsCollection.removeOne({ id: tempCollection.id });
+      collectionsCollection.insert(createdCollection);
+
+      return createdCollection;
+    } catch (error) {
+      collectionsCollection.removeOne({ id: tempCollection.id });
+      throw error;
+    }
   };
   const updateCollection = (collectionID: string, props: Partial<Collection>) => {
     const original = getCollection(collectionID);

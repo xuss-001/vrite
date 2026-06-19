@@ -19,4 +19,4 @@ const fromObjectID = (id: ObjectId, prefix?: string): string => {
 const toEntryID = (id: ObjectId) => fromObjectID(id, "ent");
 const toCollectionID = (id: ObjectId) => fromObjectID(id, "coll");
 
-export { toObjectID, fromObjectID, toEntryID };
+export { toObjectID, fromObjectID, toEntryID, toCollectionID };
