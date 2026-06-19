@@ -3,6 +3,7 @@ import { jsonToBuffer, DocJSON } from "./content-processing/conversions";
 import { ObjectId, Binary } from "mongodb";
 import { LexoRank } from "lexorank";
 import { FastifyInstance } from "fastify";
+import { Context } from "./context";
 import {
   blocks,
   embeds,
@@ -31,9 +32,11 @@ import {
   getCommentsCollection,
   getExtensionsCollection,
   getGitDataCollection,
-  getTransformersCollection
+  getTransformersCollection,
+  getUserSettingsCollection
 } from "#collections";
 import initialContent from "#assets/initial-content.json";
+import { updateSessionWorkspace } from "./session";
 
 const createWorkspace = async (
   user: UnderscoreID<FullUser<ObjectId>>,
@@ -172,8 +175,8 @@ const createWorkspace = async (
 
   return { workspaceId, ...(config?.newUser && { contentPieceId }) };
 };
-const deleteWorkspace = async (workspaceId: ObjectId, fastify: FastifyInstance): Promise<void> => {
-  const db = fastify.mongo.db!;
+const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<void> => {
+  const { fastify, db } = ctx;
   const workspacesCollection = getWorkspacesCollection(db);
   const workspaceSettingsCollection = getWorkspaceSettingsCollection(db);
   const workspaceMembershipsCollection = getWorkspaceMembershipsCollection(db);
@@ -193,6 +196,24 @@ const deleteWorkspace = async (workspaceId: ObjectId, fastify: FastifyInstance):
     .find({ workspaceId })
     .map(({ _id }) => _id)
     .toArray();
+  const userSettingsCollection = getUserSettingsCollection(db);
+  const affectedUserSettings = await userSettingsCollection
+    .find({ currentWorkspaceId: workspaceId })
+    .toArray();
+
+  for await (const affectedUserSetting of affectedUserSettings) {
+    const alternativeMembership = await workspaceMembershipsCollection.findOne({
+      userId: affectedUserSetting.userId,
+      workspaceId: { $ne: workspaceId }
+    });
+
+    if (alternativeMembership) {
+      await userSettingsCollection.updateOne(
+        { _id: affectedUserSetting._id },
+        { $set: { currentWorkspaceId: alternativeMembership.workspaceId } }
+      );
+    }
+  }
 
   await workspacesCollection.deleteOne({
     _id: workspaceId
@@ -262,6 +283,7 @@ const deleteWorkspace = async (workspaceId: ObjectId, fastify: FastifyInstance):
   });
   await fastify.search.deleteTenant(workspaceId);
   await fastify.billing.deleteCustomer(`${workspaceId}`);
+  await updateSessionWorkspace(ctx, `${workspaceId}`);
 };
 
 export { createWorkspace, deleteWorkspace };

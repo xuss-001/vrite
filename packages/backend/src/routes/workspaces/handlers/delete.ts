@@ -5,7 +5,7 @@ import { publishWorkspaceEvent } from "#events";
 import { deleteWorkspace } from "#lib/workspace";
 
 const handler = async (ctx: AuthenticatedContext): Promise<void> => {
-  await deleteWorkspace(ctx.auth.workspaceId, ctx.fastify);
+  await deleteWorkspace(ctx.auth.workspaceId, ctx);
   publishWorkspaceEvent(ctx, `${ctx.auth.workspaceId}`, {
     action: "delete",
     data: {
