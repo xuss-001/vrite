@@ -21,7 +21,17 @@ import {
   getContentVersionsCollection,
   getContentsCollection,
   getVariantsCollection,
-  getVersionsCollection
+  getVersionsCollection,
+  getWebhooksCollection,
+  getTokensCollection,
+  getTagsCollection,
+  getSnippetsCollection,
+  getSnippetContentsCollection,
+  getCommentThreadsCollection,
+  getCommentsCollection,
+  getExtensionsCollection,
+  getGitDataCollection,
+  getTransformersCollection
 } from "#collections";
 import initialContent from "#assets/initial-content.json";
 
@@ -179,6 +189,10 @@ const deleteWorkspace = async (workspaceId: ObjectId, fastify: FastifyInstance):
     .find({ workspaceId })
     .map(({ _id }) => _id)
     .toArray();
+  const snippetIds = await getSnippetsCollection(db)
+    .find({ workspaceId })
+    .map(({ _id }) => _id)
+    .toArray();
 
   await workspacesCollection.deleteOne({
     _id: workspaceId
@@ -211,6 +225,39 @@ const deleteWorkspace = async (workspaceId: ObjectId, fastify: FastifyInstance):
     workspaceId
   });
   await contentVersionsCollection.deleteMany({
+    workspaceId
+  });
+  await getWebhooksCollection(db).deleteMany({
+    workspaceId
+  });
+  await getTokensCollection(db).deleteMany({
+    workspaceId
+  });
+  await getTagsCollection(db).deleteMany({
+    workspaceId
+  });
+  await getSnippetsCollection(db).deleteMany({
+    workspaceId
+  });
+  await getSnippetContentsCollection(db).deleteMany({
+    snippetId: { $in: snippetIds }
+  });
+  await getCommentThreadsCollection(db).deleteMany({
+    workspaceId
+  });
+  await getCommentsCollection(db).deleteMany({
+    workspaceId
+  });
+  await getExtensionsCollection(db).deleteMany({
+    workspaceId
+  });
+  await getGitDataCollection(db).deleteMany({
+    workspaceId
+  });
+  await getTransformersCollection(db).deleteMany({
+    workspaceId
+  });
+  await getContentGroupsCollection(db).deleteMany({
     workspaceId
   });
   await fastify.search.deleteTenant(workspaceId);
