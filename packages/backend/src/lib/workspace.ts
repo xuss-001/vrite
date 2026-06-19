@@ -188,101 +188,74 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
   const contentVariantsCollection = getContentVariantsCollection(db);
   const versionsCollection = getVersionsCollection(db);
   const contentVersionsCollection = getContentVersionsCollection(db);
-  const contentPieceIds = await contentPiecesCollection
-    .find({ workspaceId })
-    .map(({ _id }) => _id)
-    .toArray();
-  const snippetIds = await getSnippetsCollection(db)
-    .find({ workspaceId })
-    .map(({ _id }) => _id)
-    .toArray();
   const userSettingsCollection = getUserSettingsCollection(db);
-  const affectedUserSettings = await userSettingsCollection
-    .find({ currentWorkspaceId: workspaceId })
-    .toArray();
+  const webhooksCollection = getWebhooksCollection(db);
+  const tokensCollection = getTokensCollection(db);
+  const tagsCollection = getTagsCollection(db);
+  const snippetsCollection = getSnippetsCollection(db);
+  const snippetContentsCollection = getSnippetContentsCollection(db);
+  const commentThreadsCollection = getCommentThreadsCollection(db);
+  const commentsCollection = getCommentsCollection(db);
+  const extensionsCollection = getExtensionsCollection(db);
+  const gitDataCollection = getGitDataCollection(db);
+  const transformersCollection = getTransformersCollection(db);
+  const contentGroupsCollection = getContentGroupsCollection(db);
 
-  for await (const affectedUserSetting of affectedUserSettings) {
-    const alternativeMembership = await workspaceMembershipsCollection.findOne({
-      userId: affectedUserSetting.userId,
-      workspaceId: { $ne: workspaceId }
-    });
+  const [contentPieceIds, snippetIds, affectedUserSettings] = await Promise.all([
+    contentPiecesCollection
+      .find({ workspaceId })
+      .map(({ _id }) => _id)
+      .toArray(),
+    snippetsCollection
+      .find({ workspaceId })
+      .map(({ _id }) => _id)
+      .toArray(),
+    userSettingsCollection.find({ currentWorkspaceId: workspaceId }).toArray()
+  ]);
 
-    if (alternativeMembership) {
-      await userSettingsCollection.updateOne(
-        { _id: affectedUserSetting._id },
-        { $set: { currentWorkspaceId: alternativeMembership.workspaceId } }
-      );
-    }
-  }
+  await Promise.all(
+    affectedUserSettings.map(async (userSetting) => {
+      const alternativeMembership = await workspaceMembershipsCollection.findOne({
+        userId: userSetting.userId,
+        workspaceId: { $ne: workspaceId }
+      });
 
-  await workspacesCollection.deleteOne({
-    _id: workspaceId
-  });
-  await workspaceSettingsCollection.deleteOne({
-    workspaceId
-  });
-  await rolesCollection.deleteMany({
-    workspaceId
-  });
-  await workspaceMembershipsCollection.deleteMany({
-    workspaceId
-  });
-  await contentPiecesCollection.deleteMany({
-    workspaceId
-  });
-  await contentsCollection.deleteMany({
-    contentPieceId: { $in: contentPieceIds }
-  });
-  await variantsCollection.deleteMany({
-    workspaceId
-  });
-  await contentPieceVariantsCollection.deleteMany({
-    workspaceId
-  });
-  await contentVariantsCollection.deleteMany({
-    contentPieceId: { $in: contentPieceIds }
-  });
-  await versionsCollection.deleteMany({
-    workspaceId
-  });
-  await contentVersionsCollection.deleteMany({
-    workspaceId
-  });
-  await getWebhooksCollection(db).deleteMany({
-    workspaceId
-  });
-  await getTokensCollection(db).deleteMany({
-    workspaceId
-  });
-  await getTagsCollection(db).deleteMany({
-    workspaceId
-  });
-  await getSnippetsCollection(db).deleteMany({
-    workspaceId
-  });
-  await getSnippetContentsCollection(db).deleteMany({
-    snippetId: { $in: snippetIds }
-  });
-  await getCommentThreadsCollection(db).deleteMany({
-    workspaceId
-  });
-  await getCommentsCollection(db).deleteMany({
-    workspaceId
-  });
-  await getExtensionsCollection(db).deleteMany({
-    workspaceId
-  });
-  await getGitDataCollection(db).deleteMany({
-    workspaceId
-  });
-  await getTransformersCollection(db).deleteMany({
-    workspaceId
-  });
-  await getContentGroupsCollection(db).deleteMany({
-    workspaceId
-  });
-  await fastify.search.deleteTenant(workspaceId);
-  await fastify.billing.deleteCustomer(`${workspaceId}`);
+      if (alternativeMembership) {
+        await userSettingsCollection.updateOne(
+          { _id: userSetting._id },
+          { $set: { currentWorkspaceId: alternativeMembership.workspaceId } }
+        );
+      }
+    })
+  );
+
+  await Promise.all([
+    workspacesCollection.deleteOne({ _id: workspaceId }),
+    workspaceSettingsCollection.deleteOne({ workspaceId }),
+    rolesCollection.deleteMany({ workspaceId }),
+    workspaceMembershipsCollection.deleteMany({ workspaceId }),
+    contentPiecesCollection.deleteMany({ workspaceId }),
+    contentsCollection.deleteMany({ contentPieceId: { $in: contentPieceIds } }),
+    variantsCollection.deleteMany({ workspaceId }),
+    contentPieceVariantsCollection.deleteMany({ workspaceId }),
+    contentVariantsCollection.deleteMany({ contentPieceId: { $in: contentPieceIds } }),
+    versionsCollection.deleteMany({ workspaceId }),
+    contentVersionsCollection.deleteMany({ workspaceId }),
+    webhooksCollection.deleteMany({ workspaceId }),
+    tokensCollection.deleteMany({ workspaceId }),
+    tagsCollection.deleteMany({ workspaceId }),
+    snippetsCollection.deleteMany({ workspaceId }),
+    snippetContentsCollection.deleteMany({ snippetId: { $in: snippetIds } }),
+    commentThreadsCollection.deleteMany({ workspaceId }),
+    commentsCollection.deleteMany({ workspaceId }),
+    extensionsCollection.deleteMany({ workspaceId }),
+    gitDataCollection.deleteMany({ workspaceId }),
+    transformersCollection.deleteMany({ workspaceId }),
+    contentGroupsCollection.deleteMany({ workspaceId }),
+    fastify.search.deleteTenant(workspaceId),
+    fastify.billing.deleteCustomer(`${workspaceId}`)
+  ]);
+
   await updateSessionWorkspace(ctx, `${workspaceId}`);
 };
 
