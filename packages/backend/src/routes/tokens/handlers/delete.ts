@@ -11,7 +11,10 @@ const handler = async (
   input: z.infer<typeof inputSchema>
 ): Promise<void> => {
   const tokensCollection = getTokensCollection(ctx.db);
-  const { deletedCount } = await tokensCollection.deleteOne({ _id: new ObjectId(input.id) });
+  const { deletedCount } = await tokensCollection.deleteOne({
+    _id: new ObjectId(input.id),
+    workspaceId: ctx.auth.workspaceId
+  });
 
   if (deletedCount === 0) throw errors.notFound("token");
 
