@@ -12,6 +12,9 @@ import { router, procedure } from "#lib/trpc";
 const authenticatedProcedure = procedure.use(isAuthenticated);
 const tokensRouter = router({
   get: authenticatedProcedure
+    .meta({
+      permissions: { session: ["manageTokens"] }
+    })
     .input(getToken.inputSchema)
     .output(getToken.outputSchema)
     .query(async ({ ctx, input }) => {
@@ -27,6 +30,9 @@ const tokensRouter = router({
       return deleteToken.handler(ctx, input);
     }),
   list: authenticatedProcedure
+    .meta({
+      permissions: { session: ["manageTokens"] }
+    })
     .input(listTokens.inputSchema)
     .output(listTokens.outputSchema)
     .query(async ({ ctx, input }) => {
@@ -61,7 +67,11 @@ const tokensRouter = router({
     .mutation(async ({ ctx, input }) => {
       return regenerateToken.handler(ctx, input);
     }),
-  changes: authenticatedProcedure.input(z.void()).subscription(({ ctx }) => {
+  changes: authenticatedProcedure
+    .meta({
+      permissions: { session: ["manageTokens"] }
+    })
+    .input(z.void()).subscription(({ ctx }) => {
     return subscribeToTokenEvents(ctx, `${ctx.auth.workspaceId}`);
   })
 });
