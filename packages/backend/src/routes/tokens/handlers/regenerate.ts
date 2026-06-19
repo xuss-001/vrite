@@ -25,7 +25,8 @@ const handler = async (
 
   await tokensCollection.updateOne(
     {
-      _id: new ObjectId(input.id)
+      _id: new ObjectId(input.id),
+      workspaceId: ctx.auth.workspaceId
     },
     {
       $set: {

@@ -64,6 +64,10 @@ const authMiddleware = async <W extends true | false = true>(
     }
   }
 
+  if (requiredSessionPermissions.length > 0 && requiredTokenPermissions.length === 0) {
+    throw errors.forbidden();
+  }
+
   if (requiredTokenPermissions.some((permission) => !auth.data.permissions.includes(permission))) {
     throw errors.forbidden();
   }
