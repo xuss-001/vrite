@@ -75,12 +75,11 @@ const ExplorerEntry: Component<ExplorerEntryProps> = (props) => {
         icon: "i-lucide:trash",
         onClick: () => {
           const ids = isMulti ? selection() : [props.entry.id];
-          // TODO: const colMap = collectionsMap();
-          const collectionIDs = [] as string[]; // TODO: ids.filter((id) => colMap[id]);
-          const entryIDs = [] as string[]; // TODO: ids.filter((id) => !colMap[id]);
+          const collectionIDs = ids.filter((id) => id.startsWith("coll_"));
+          const entryIDs = ids.filter((id) => id.startsWith("ent_"));
 
-          if (entryIDs.length > 0) content.deleteEntries(entryIDs);
           if (collectionIDs.length > 0) content.deleteCollections(collectionIDs);
+          if (entryIDs.length > 0) content.deleteEntries(entryIDs);
           setSelection([]);
         },
         color: "danger",

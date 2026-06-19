@@ -259,8 +259,40 @@ const useWorkspaceContent = (workspaceID: Accessor<string>) => {
       );
     });
   };
-  const deleteCollections = (collectionIDs: string[]) => {};
-  const deleteEntries = (entryIDs: string[]) => {};
+  const deleteCollections = (collectionIDs: string[]) => {
+    const originals = collectionIDs
+      .map((id) => collectionsCollection.findOne({ id }))
+      .filter((c): c is Collection => c !== undefined);
+
+    for (const id of collectionIDs) {
+      collectionsCollection.removeOne({ id });
+    }
+
+    withRetry(() => client.collections.delete({ ids: collectionIDs }), {
+      shouldRetry: isNetworkError
+    }).catch(() => {
+      for (const original of originals) {
+        collectionsCollection.insert(original);
+      }
+    });
+  };
+  const deleteEntries = (entryIDs: string[]) => {
+    const originals = entryIDs
+      .map((id) => entriesCollection.findOne({ id }))
+      .filter((e): e is Entry => e !== undefined);
+
+    for (const id of entryIDs) {
+      entriesCollection.removeOne({ id });
+    }
+
+    withRetry(() => client.entries.delete({ ids: entryIDs }), {
+      shouldRetry: isNetworkError
+    }).catch(() => {
+      for (const original of originals) {
+        entriesCollection.insert(original);
+      }
+    });
+  };
 
   return {
     entriesCollection,

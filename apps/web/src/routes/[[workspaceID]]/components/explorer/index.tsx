@@ -281,16 +281,16 @@ const Explorer = () => {
         return true;
       },
       "$mod+backspace": () => {
-        /*if (selection().length > 0) {
-          const entryIDs = selection().filter((id) => entriesMap()[id]);
-          const collectionIDs = selection().filter((id) => collectionsMap()[id]);
+        if (selection().length > 0) {
+          const collectionIDs = selection().filter((id) => id.startsWith("coll_"));
+          const entryIDs = selection().filter((id) => id.startsWith("ent_"));
 
-          if (entryIDs.length > 0) deleteEntries(entryIDs);
-          if (collectionIDs.length > 0) deleteCollections(collectionIDs);
+          if (entryIDs.length > 0) content.deleteEntries(entryIDs);
+          if (collectionIDs.length > 0) content.deleteCollections(collectionIDs);
           setSelection([]);
 
           return true;
-        }*/
+        }
 
         return false;
       },

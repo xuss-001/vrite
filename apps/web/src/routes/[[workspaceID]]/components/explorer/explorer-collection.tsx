@@ -99,9 +99,11 @@ const ExplorerCollection: Component<ExplorerCollectionProps> = (props) => {
         color: "danger",
         onClick: () => {
           const selectedIDs = selection();
+          const collectionIDs = selectedIDs.filter((id) => id.startsWith("coll_"));
+          const entryIDs = selectedIDs.filter((id) => id.startsWith("ent_"));
 
-          // TODO: deleteCollections(collectionIDs);
-          // TODO: deleteEntries(entryIDs);
+          if (collectionIDs.length > 0) content.deleteCollections(collectionIDs);
+          if (entryIDs.length > 0) content.deleteEntries(entryIDs);
           setSelection([]);
         }
       }
