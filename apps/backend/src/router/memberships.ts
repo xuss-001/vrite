@@ -29,7 +29,8 @@ const membershipInviteResultType = z.object({
 const acceptedInviteType = z.object({
   workspaceID: objectID().describe("ID of the workspace that was joined"),
   workspaceName: z.string().describe("Name of the workspace that was joined"),
-  alreadyAccepted: z.boolean().optional().describe("Whether the invite was already accepted previously")
+  alreadyAccepted: z.boolean().optional().describe("Whether the invite was already accepted previously"),
+  alreadyMember: z.boolean().optional().describe("Whether the user is already a member of the workspace (but this invite was for someone else)")
 });
 
 const membershipsRouter = base.prefix("/memberships").router({
@@ -241,7 +242,7 @@ const membershipsRouter = base.prefix("/memberships").router({
         userID: session.user.id
       });
 
-      if (!result.alreadyAccepted) {
+      if (!result.alreadyAccepted && !result.alreadyMember) {
         await emitMembershipEvent(result.workspaceID, {
           action: "membership:add",
           data: result.membership
@@ -251,7 +252,8 @@ const membershipsRouter = base.prefix("/memberships").router({
       return {
         workspaceID: result.workspaceID,
         workspaceName: result.workspaceName,
-        alreadyAccepted: result.alreadyAccepted
+        alreadyAccepted: result.alreadyAccepted,
+        alreadyMember: result.alreadyMember
       };
     })
 });

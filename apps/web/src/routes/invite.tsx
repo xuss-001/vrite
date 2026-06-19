@@ -9,7 +9,12 @@ const InvitePage: Component = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [status, setStatus] = createSignal<
-    "loading" | "success" | "already-accepted" | "was-removed" | "error"
+    | "loading"
+    | "success"
+    | "already-accepted"
+    | "already-member"
+    | "was-removed"
+    | "error"
   >("loading");
   const [errorMessage, setErrorMessage] = createSignal("Something went wrong");
   const [workspaceName, setWorkspaceName] = createSignal<string | null>(null);
@@ -65,7 +70,9 @@ const InvitePage: Component = () => {
       setWorkspaceName(result.workspaceName);
       setWorkspaceID(result.workspaceID);
 
-      if (result.alreadyAccepted) {
+      if (result.alreadyMember) {
+        setStatus("already-member");
+      } else if (result.alreadyAccepted) {
         setStatus("already-accepted");
         setTimeout(() => navigate(`/${result.workspaceID}/`), 1600);
       } else {
@@ -86,6 +93,12 @@ const InvitePage: Component = () => {
 
   const goToHome = () => {
     navigate("/", { replace: true });
+  };
+
+  const goToWorkspace = () => {
+    if (workspaceID()) {
+      navigate(`/${workspaceID()}/`, { replace: true });
+    }
   };
 
   return (
@@ -113,6 +126,25 @@ const InvitePage: Component = () => {
                 {(name) => <>You've already joined {name()}. Redirecting...</>}
               </Show>
             </span>
+          </Match>
+          <Match when={status() === "already-member"}>
+            <div class="h-12 w-12 i-lucide:users text-blue-500" />
+            <span class="text-lg font-medium">Already a member</span>
+            <span class="text-sm text-gray-400 dark:text-gray-500">
+              <Show when={workspaceName()}>
+                {(name) => (
+                  <>This invite was sent to someone else, but you're already a member of {name()}.</>
+                )}
+              </Show>
+            </span>
+            <div class="mt-2 flex flex-col sm:flex-row gap-2">
+              <Button size="small" color="primary" onClick={goToWorkspace}>
+                Go to workspace
+              </Button>
+              <Button size="small" variant="outlined" text="soft" onClick={goToHome}>
+                Go home
+              </Button>
+            </div>
           </Match>
           <Match when={status() === "was-removed"}>
             <div class="h-12 w-12 i-lucide:user-minus text-amber-500" />

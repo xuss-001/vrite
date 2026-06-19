@@ -20,6 +20,7 @@ const acceptInvite = async (input: {
   workspaceID: string;
   workspaceName: string;
   alreadyAccepted?: boolean;
+  alreadyMember?: boolean;
   membership: { id: string; userID: string; roleID: string };
 }> => {
   const tokenHash = createHash("sha256").update(input.token).digest("hex");
@@ -34,17 +35,47 @@ const acceptInvite = async (input: {
 
   if (invite.status === "accepted") {
     const userID = new ObjectId(input.userID);
+    const user = await usersDB.findOne({ _id: userID });
+    const userEmail = (user?.email || "").trim().toLowerCase();
+    const inviteEmail = invite.email.trim().toLowerCase();
+    const isInvitedUser = userEmail === inviteEmail;
+
     const workspace = await workspacesDB.findOne({ _id: invite.workspaceID });
     const existingMembership = await membershipDB.findOne({
       userID,
       workspaceID: invite.workspaceID
     });
 
+    if (isInvitedUser) {
+      if (existingMembership && workspace) {
+        return {
+          workspaceID: toWorkspaceID(workspace._id),
+          workspaceName: workspace.name,
+          alreadyAccepted: true,
+          membership: {
+            id: toMembershipID(existingMembership._id),
+            userID: toUserID(existingMembership.userID),
+            roleID: toRoleID(existingMembership.roleID)
+          }
+        };
+      }
+
+      if (workspace) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `You were previously a member of ${workspace.name} but have been removed. This invite link has already been used. Please ask a workspace admin to send you a new invite.`
+        });
+      }
+
+      throw new ORPCError("BAD_REQUEST", {
+        message: "This invite has already been used"
+      });
+    }
+
     if (existingMembership && workspace) {
       return {
         workspaceID: toWorkspaceID(workspace._id),
         workspaceName: workspace.name,
-        alreadyAccepted: true,
+        alreadyMember: true,
         membership: {
           id: toMembershipID(existingMembership._id),
           userID: toUserID(existingMembership.userID),
@@ -53,18 +84,9 @@ const acceptInvite = async (input: {
       };
     }
 
-    const user = await usersDB.findOne({ _id: userID });
-    if (
-      user &&
-      workspace &&
-      (user.email || "").trim().toLowerCase() === invite.email.trim().toLowerCase()
-    ) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `You were previously a member of ${workspace.name} but have been removed. This invite link has already been used. Please ask a workspace admin to send you a new invite.`
-      });
-    }
-
-    throw new ORPCError("BAD_REQUEST", { message: "This invite has already been used" });
+    throw new ORPCError("BAD_REQUEST", {
+      message: "This invite was sent to a different email address. It has already been accepted."
+    });
   }
 
   if (invite.status === "expired") {
