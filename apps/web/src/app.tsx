@@ -24,12 +24,14 @@ const rootRedirectQuery = query(async () => {
   const { data } = await authClient.getSession();
   const url = new URL(event.request.url);
   const isAuthRoute = url.pathname.startsWith("/auth");
+  const isInviteRoute = url.pathname.startsWith("/invite");
+  const isNewWorkspaceRoute = url.pathname.startsWith("/new-workspace");
   const workspaceID = url.pathname.split("/")[1] || "";
   const isAddAccount = url.searchParams.get("addAccount") === "true";
   const redirectTo = normalizeRedirectTo(url.searchParams.get("redirectTo"));
 
   if (!data?.session) {
-    if (!isAuthRoute) {
+    if (!isAuthRoute && !isInviteRoute) {
       throw redirect(appendRedirectTo("/auth/sign-in", redirectTo));
     }
 
@@ -38,6 +40,10 @@ const rootRedirectQuery = query(async () => {
     const { currentWorkspaceID } = data.user;
 
     if (isAuthRoute && isAddAccount) {
+      return { success: true };
+    }
+
+    if (isInviteRoute || isNewWorkspaceRoute) {
       return { success: true };
     }
 

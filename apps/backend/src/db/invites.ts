@@ -33,8 +33,8 @@ const invitesDB = db.collection<UnderscoreID<FullInvite<ObjectId>>>("invites");
 
 await invitesDB.createIndex({ workspaceID: 1 }, { name: "workspaceID_1" });
 await invitesDB.createIndex(
-  { email: 1, workspaceID: 1, status: 1 },
-  { unique: true, name: "email_1_workspaceID_1_status_1" }
+  { email: 1, workspaceID: 1 },
+  { unique: true, name: "email_1_workspaceID_1_pending", partialFilterExpression: { status: "pending" } }
 );
 await invitesDB.createIndex({ token: 1 }, { unique: true, name: "token_1" });
 await invitesDB.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "expiresAt_1" });

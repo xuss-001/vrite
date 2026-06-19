@@ -217,12 +217,6 @@ const membershipsRouter = base.prefix("/memberships").router({
       method: "POST",
       path: "/accept"
     })
-    .meta({
-      required: {
-        session: true
-      }
-    })
-    .use(authorized)
     .input(
       z.object({
         token: z.string().min(1).describe("The invite token")
@@ -230,15 +224,20 @@ const membershipsRouter = base.prefix("/memberships").router({
     )
     .output(acceptedInviteType)
     .handler(async ({ context, input }) => {
-      if (!context.auth.session) {
-        throw new ORPCError("FORBIDDEN", {
+      const { session } =
+        (await auth.api.getSession({
+          headers: context.reqHeaders!
+        })) || {};
+
+      if (!session) {
+        throw new ORPCError("UNAUTHORIZED", {
           message: "User must be authenticated to accept an invite"
         });
       }
 
       const result = await Memberships.acceptInvite({
         token: input.token,
-        userID: context.auth.session.userID
+        userID: session.user.id
       });
 
       await emitMembershipEvent(result.workspaceID, {

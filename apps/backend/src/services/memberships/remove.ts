@@ -1,7 +1,8 @@
-import { membershipDB, rolesDB, toUserID } from "#backend/db";
+import { membershipDB, rolesDB, toUserID, usersDB } from "#backend/db";
 import { toObjectID } from "#backend/lib/mongo";
 import { Auth } from "#backend/services/auth";
 import { ORPCError } from "@orpc/server";
+import { ObjectId } from "mongodb";
 
 const removeMember = async (input: { id: string; workspaceID: string }): Promise<void> => {
   const workspaceID = toObjectID(input.workspaceID);
@@ -30,6 +31,30 @@ const removeMember = async (input: { id: string; workspaceID: string }): Promise
   }
 
   await membershipDB.deleteOne({ _id: memberOID, workspaceID });
+
+  const user = await usersDB.findOne({ _id: membership.userID });
+
+  if (
+    user &&
+    user.currentWorkspaceID &&
+    String(user.currentWorkspaceID) === String(workspaceID)
+  ) {
+    const otherMembership = await membershipDB.findOne({
+      userID: membership.userID
+    });
+
+    if (otherMembership) {
+      await usersDB.updateOne(
+        { _id: membership.userID },
+        { $set: { currentWorkspaceID: otherMembership.workspaceID } }
+      );
+    } else {
+      await usersDB.updateOne(
+        { _id: membership.userID },
+        { $unset: { currentWorkspaceID: 1 } }
+      );
+    }
+  }
 
   await Auth.invalidateSessionData({
     userID: toUserID(membership.userID),
