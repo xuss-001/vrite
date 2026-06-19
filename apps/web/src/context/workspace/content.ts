@@ -1,16 +1,15 @@
 import { Collection as LocalDBCollection } from "@signaldb/core";
 import { createIndexedDBAdapter } from "./persistence";
-import { Collection, Entry, client } from "#web/lib/client";
+import { Collection, Entry, client, currentWorkspaceID } from "#web/lib/client";
 import solidReactivityAdapter from "@signaldb/solid";
 import { useConnectivitySignal } from "@solid-primitives/connectivity";
 import { ObjectId } from "bson";
 import { toEntryID, toCollectionID } from "#web/lib/id";
 import { LexoRank } from "lexorank";
-import { Accessor } from "solid-js";
 import { createAsync, query } from "@solidjs/router";
 import { ORPCError } from "@orpc/client";
 
-const explorerTreeQuery = query(async () => {
+const explorerTreeQuery = query(async (workspaceID: string) => {
   const explorerTree = await client.sync.getExplorerTree();
 
   return explorerTree;
@@ -51,8 +50,12 @@ const withRetry = async <T>(
 
   throw lastError;
 };
-const useWorkspaceContent = (workspaceID: Accessor<string>) => {
-  const explorerTree = createAsync(() => explorerTreeQuery());
+const useWorkspaceContent = () => {
+  const explorerTree = createAsync(() => {
+    const workspaceID = currentWorkspaceID();
+    if (!workspaceID) return null;
+    return explorerTreeQuery(workspaceID);
+  });
   const entriesCollection = new LocalDBCollection<Entry>({
     persistence: createIndexedDBAdapter("entries", {
       databaseName: "andesine",

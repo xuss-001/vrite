@@ -1,6 +1,6 @@
 import { Route, Router, createAsync, query, redirect } from "@solidjs/router";
-import { TooltipProvider, ShortcutsProvider } from "@andesine/components";
-import { Component, ParentComponent, Suspense } from "solid-js";
+import { TooltipProvider, ShortcutsProvider, Spinner } from "@andesine/components";
+import { Component, ErrorBoundary, ParentComponent, Suspense, Show } from "solid-js";
 import { NotificationsProvider } from "./context/notifications";
 import { LayoutProvider } from "./context/layout";
 import AuthLayout from "./routes/auth";
@@ -16,56 +16,101 @@ import { getRequestEvent } from "solid-js/web";
 import { appendRedirectTo, normalizeRedirectTo } from "./lib/auth-redirect";
 import { validateWorkspaceID } from "./lib/validate";
 
-const rootRedirectQuery = query(async () => {
+const getCurrentUrl = (): string => {
+  if (typeof window !== "undefined") {
+    return window.location.href;
+  }
   const event = getRequestEvent();
+  return event?.request.url ?? "";
+};
 
-  if (!event) throw new Error("No request event found");
+const rootRedirectQuery = query(async () => {
+  try {
+    const urlStr = getCurrentUrl();
 
-  const { data } = await authClient.getSession();
-  const url = new URL(event.request.url);
-  const isAuthRoute = url.pathname.startsWith("/auth");
-  const isInviteRoute = url.pathname.startsWith("/invite");
-  const isNewWorkspaceRoute = url.pathname.startsWith("/new-workspace");
-  const workspaceID = url.pathname.split("/")[1] || "";
-  const isAddAccount = url.searchParams.get("addAccount") === "true";
-  const redirectTo = normalizeRedirectTo(url.searchParams.get("redirectTo"));
+    if (!urlStr) {
+      return { success: true };
+    }
 
-  if (!data?.session) {
-    if (!isAuthRoute && !isInviteRoute) {
-      throw redirect(appendRedirectTo("/auth/sign-in", redirectTo));
+    const { data } = await authClient.getSession();
+    const url = new URL(urlStr);
+    const isAuthRoute = url.pathname.startsWith("/auth");
+    const isInviteRoute = url.pathname.startsWith("/invite");
+    const isNewWorkspaceRoute = url.pathname.startsWith("/new-workspace");
+    const workspaceID = url.pathname.split("/")[1] || "";
+    const isAddAccount = url.searchParams.get("addAccount") === "true";
+    const redirectTo = normalizeRedirectTo(url.searchParams.get("redirectTo"));
+
+    if (!data?.session) {
+      if (!isAuthRoute && !isInviteRoute) {
+        throw redirect(appendRedirectTo("/auth/sign-in", redirectTo));
+      }
+
+      return { success: true };
+    } else {
+      const { currentWorkspaceID } = data.user;
+
+      if (isAuthRoute && isAddAccount) {
+        return { success: true };
+      }
+
+      if (isInviteRoute || isNewWorkspaceRoute) {
+        return { success: true };
+      }
+
+      if (redirectTo) {
+        throw redirect(redirectTo);
+      }
+
+      if (workspaceID && validateWorkspaceID(workspaceID)) {
+        return { success: true };
+      }
+
+      if (!currentWorkspaceID) {
+        throw redirect(`/new-workspace`);
+      }
+
+      if (currentWorkspaceID) {
+        throw redirect(`/${currentWorkspaceID}`);
+      }
     }
 
     return { success: true };
-  } else {
-    const { currentWorkspaceID } = data.user;
-
-    if (isAuthRoute && isAddAccount) {
-      return { success: true };
+  } catch (error) {
+    if (error instanceof Response && error.status >= 300 && error.status < 400) {
+      throw error;
     }
-
-    if (isInviteRoute || isNewWorkspaceRoute) {
-      return { success: true };
-    }
-
-    if (redirectTo) {
-      throw redirect(redirectTo);
-    }
-
-    if (workspaceID && validateWorkspaceID(workspaceID)) {
-      return { success: true };
-    }
-
-    if (!currentWorkspaceID) {
-      throw redirect(`/new-workspace`);
-    }
-
-    if (currentWorkspaceID) {
-      throw redirect(`/${currentWorkspaceID}`);
-    }
+    console.error("Root redirect query failed", error);
+    return { success: true };
   }
-
-  return { success: true };
 }, "root-redirect");
+
+const AppFallback: Component = () => (
+  <div class="flex h-full w-full items-center justify-center">
+    <div class="flex flex-col items-center gap-3">
+      <Spinner class="h-8 w-8" />
+      <span class="text-sm text-gray-500">Loading...</span>
+    </div>
+  </div>
+);
+
+const ErrorFallback: Component<{ error: unknown }> = (props) => (
+  <div class="flex h-full w-full items-center justify-center">
+    <div class="flex flex-col items-center gap-3 max-w-sm px-4 text-center">
+      <div class="h-12 w-12 i-lucide:x-circle text-red-500" />
+      <span class="text-lg font-medium">Something went wrong</span>
+      <span class="text-sm text-gray-500">
+        {props.error instanceof Error ? props.error.message : "Please try refreshing the page"}
+      </span>
+      <button
+        class="mt-2 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white dark:bg-white dark:text-gray-900"
+        onClick={() => window.location.reload()}
+      >
+        Refresh page
+      </button>
+    </div>
+  </div>
+);
 
 const RootLayout: ParentComponent = (props) => {
   createAsync(() => rootRedirectQuery(), { deferStream: true });
@@ -75,7 +120,9 @@ const RootLayout: ParentComponent = (props) => {
       <ShortcutsProvider>
         <NotificationsProvider>
           <LayoutProvider>
-            <Suspense>{props.children}</Suspense>
+            <ErrorBoundary fallback={(err) => <ErrorFallback error={err} />}>
+              <Suspense fallback={<AppFallback />}>{props.children}</Suspense>
+            </ErrorBoundary>
           </LayoutProvider>
         </NotificationsProvider>
       </ShortcutsProvider>
