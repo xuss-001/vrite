@@ -139,17 +139,36 @@ const createTokens = async (ctx: Context, sessionId: string): Promise<void> => {
 const setSession = async (
   ctx: Context,
   sessionId: string,
-  sessionData: SessionData
+  sessionData: SessionData,
+  previousSessionData?: SessionData
 ): Promise<void> => {
+  if (previousSessionData) {
+    if (previousSessionData.roleId) {
+      await ctx.fastify.redis.srem(`role:${previousSessionData.roleId}:sessions`, sessionId);
+    }
+    if (previousSessionData.userId) {
+      await ctx.fastify.redis.srem(`user:${previousSessionData.userId}:sessions`, sessionId);
+    }
+    if (previousSessionData.workspaceId) {
+      await ctx.fastify.redis.srem(`workspace:${previousSessionData.workspaceId}:sessions`, sessionId);
+    }
+  }
+
   await ctx.fastify.redis.set(
     `session:${sessionId}`,
     JSON.stringify(sessionData),
     "EX",
     60 * 60 * 24 * 60
   );
-  await ctx.fastify.redis.sadd(`role:${sessionData.roleId}:sessions`, sessionId);
-  await ctx.fastify.redis.sadd(`user:${sessionData.userId}:sessions`, sessionId);
-  await ctx.fastify.redis.sadd(`workspace:${sessionData.workspaceId}:sessions`, sessionId);
+  if (sessionData.roleId) {
+    await ctx.fastify.redis.sadd(`role:${sessionData.roleId}:sessions`, sessionId);
+  }
+  if (sessionData.userId) {
+    await ctx.fastify.redis.sadd(`user:${sessionData.userId}:sessions`, sessionId);
+  }
+  if (sessionData.workspaceId) {
+    await ctx.fastify.redis.sadd(`workspace:${sessionData.workspaceId}:sessions`, sessionId);
+  }
   await ctx.fastify.redis.hset("session:role", sessionId, sessionData.roleId);
   await ctx.fastify.redis.hset("session:user", sessionId, sessionData.userId);
   await ctx.fastify.redis.hset("session:workspace", sessionId, sessionData.workspaceId);
@@ -175,9 +194,10 @@ const updateSession = async (ctx: Context, sessionId: string, userId: string): P
   const sessionCache = await ctx.fastify.redis.get(`session:${sessionId}`);
 
   if (sessionCache) {
+    const previousSessionData = JSON.parse(sessionCache) as SessionData;
     const sessionData = await loadSessionData(ctx, userId);
 
-    await setSession(ctx, sessionId, sessionData);
+    await setSession(ctx, sessionId, sessionData, previousSessionData);
   }
 };
 const updateSessionRole = async (ctx: Context, roleId: string): Promise<void> => {

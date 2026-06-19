@@ -36,7 +36,7 @@ import {
   getUserSettingsCollection
 } from "#collections";
 import initialContent from "#assets/initial-content.json";
-import { updateSessionWorkspace } from "./session";
+import { updateSessionUser, updateSessionWorkspace } from "./session";
 
 const createWorkspace = async (
   user: UnderscoreID<FullUser<ObjectId>>,
@@ -201,7 +201,7 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
   const transformersCollection = getTransformersCollection(db);
   const contentGroupsCollection = getContentGroupsCollection(db);
 
-  const [contentPieceIds, snippetIds, affectedUserSettings] = await Promise.all([
+  const [contentPieceIds, snippetIds, affectedUserSettings, affectedUserIds] = await Promise.all([
     contentPiecesCollection
       .find({ workspaceId })
       .map(({ _id }) => _id)
@@ -210,11 +210,15 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
       .find({ workspaceId })
       .map(({ _id }) => _id)
       .toArray(),
-    userSettingsCollection.find({ currentWorkspaceId: workspaceId }).toArray()
+    userSettingsCollection.find({ currentWorkspaceId: workspaceId }).toArray(),
+    workspaceMembershipsCollection
+      .find({ workspaceId })
+      .map(({ userId }) => userId)
+      .toArray()
   ]);
 
-  await Promise.all(
-    affectedUserSettings.map(async (userSetting) => {
+  await Promise.all([
+    ...affectedUserSettings.map(async (userSetting) => {
       const alternativeMembership = await workspaceMembershipsCollection.findOne({
         userId: userSetting.userId,
         workspaceId: { $ne: workspaceId }
@@ -226,8 +230,9 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
           { $set: { currentWorkspaceId: alternativeMembership.workspaceId } }
         );
       }
-    })
-  );
+    }),
+    ...affectedUserIds.map((userId) => updateSessionUser(ctx, `${userId}`))
+  ]);
 
   await Promise.all([
     workspaceSettingsCollection.deleteOne({ workspaceId }),
@@ -257,7 +262,7 @@ const deleteWorkspace = async (workspaceId: ObjectId, ctx: Context): Promise<voi
 
   await workspacesCollection.deleteOne({ _id: workspaceId });
 
-  await updateSessionWorkspace(ctx, `${workspaceId}`);
+  await fastify.redis.del(`workspace:${workspaceId}:sessions`);
 };
 
 export { createWorkspace, deleteWorkspace };
