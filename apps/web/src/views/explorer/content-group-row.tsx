@@ -210,7 +210,7 @@ const ContentGroupRow: Component<ContentGroupRowProps> = (props) => {
             delayOnTouchOnly: true,
             delay: 250,
             disabled: !hasPermission("manageDashboard"),
-            revertOnSpill: true,
+            revertOnSpill: false,
             draggable: ".draggable",
             fallbackOnBody: true,
             sort: false,

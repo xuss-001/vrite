@@ -148,15 +148,24 @@ const Sortable: Component<SortableProps> = (props) => {
                 setIds(newIds);
               },
               onEnd() {
-                const children = [...(wrapperRef.children || [])] as HTMLElement[];
-                const newIds = children
-                  .map((element) => {
-                    return ids().find((id) => id === element.dataset.id!);
-                  })
-                  .filter(Boolean) as string[];
+                let newIds: string[] = [];
 
-                children.sort((a, b) => parseInt(a.dataset.index!) - parseInt(b.dataset.index!));
-                wrapperRef.replaceChildren(...children);
+                if (sortableId && sortableId === movedInSortableId() && movedInIds()) {
+                  newIds = movedInIds()!;
+                } else if (sortableId && sortableId === movedOutSortableId() && movedOutIds()) {
+                  newIds = movedOutIds()!;
+                } else {
+                  const children = [...(wrapperRef.children || [])] as HTMLElement[];
+
+                  newIds = children
+                    .map((element) => {
+                      return ids().find((id) => id === element.dataset.id!);
+                    })
+                    .filter(Boolean) as string[];
+
+                  children.sort((a, b) => parseInt(a.dataset.index!) - parseInt(b.dataset.index!));
+                  wrapperRef.replaceChildren(...children);
+                }
 
                 if (draggedId()) {
                   props.onDragEnd?.(newIds, {

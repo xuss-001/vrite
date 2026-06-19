@@ -150,7 +150,7 @@ const ContentPieceRow: Component<ContentPieceRowProps> = (props) => {
             delayOnTouchOnly: true,
             delay: 250,
             disabled: !hasPermission("manageDashboard"),
-            revertOnSpill: true,
+            revertOnSpill: false,
             sort: false,
             onStart() {
               setActiveDraggableContentPieceId(props.contentPiece.id);
