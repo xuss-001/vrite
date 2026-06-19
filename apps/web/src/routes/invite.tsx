@@ -8,7 +8,9 @@ import { ORPCError } from "@orpc/client";
 const InvitePage: Component = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [status, setStatus] = createSignal<"loading" | "success" | "already-accepted" | "error">("loading");
+  const [status, setStatus] = createSignal<
+    "loading" | "success" | "already-accepted" | "was-removed" | "error"
+  >("loading");
   const [errorMessage, setErrorMessage] = createSignal("Something went wrong");
   const [workspaceName, setWorkspaceName] = createSignal<string | null>(null);
   const [workspaceID, setWorkspaceID] = createSignal<string | null>(null);
@@ -71,10 +73,20 @@ const InvitePage: Component = () => {
         setTimeout(() => navigate(`/${result.workspaceID}/`), 1600);
       }
     } catch (error) {
-      setErrorMessage(getErrorMessage(error));
-      setStatus("error");
+      const message = getErrorMessage(error);
+      setErrorMessage(message);
+
+      if (message.includes("have been removed")) {
+        setStatus("was-removed");
+      } else {
+        setStatus("error");
+      }
     }
   });
+
+  const goToHome = () => {
+    navigate("/", { replace: true });
+  };
 
   return (
     <div class="flex h-full w-full items-center justify-center">
@@ -101,6 +113,19 @@ const InvitePage: Component = () => {
                 {(name) => <>You've already joined {name()}. Redirecting...</>}
               </Show>
             </span>
+          </Match>
+          <Match when={status() === "was-removed"}>
+            <div class="h-12 w-12 i-lucide:user-minus text-amber-500" />
+            <span class="text-lg font-medium">No longer a member</span>
+            <span class="text-sm text-gray-400 dark:text-gray-500">{errorMessage()}</span>
+            <div class="mt-2 flex flex-col sm:flex-row gap-2">
+              <Button size="small" color="primary" onClick={goToHome}>
+                Go to home
+              </Button>
+              <Button size="small" variant="outlined" text="soft" link={signInLink()}>
+                Switch account
+              </Button>
+            </div>
           </Match>
           <Match when={status() === "error"}>
             <div class="h-12 w-12 i-lucide:x-circle text-red-500" />
