@@ -335,9 +335,19 @@ const createContentActions = ({
     const deletedContentPiece = contentPieces[data.id];
     const currentParentId = deletedContentPiece?.contentGroupId || "";
 
-    if (contentLevels[currentParentId]) {
+    if (currentParentId && contentLevels[currentParentId]) {
       setContentLevels(currentParentId, "pieces", (pieces) => {
         return pieces.filter((pieceId) => pieceId !== data.id);
+      });
+    } else {
+      Object.keys(contentLevels).forEach((contentGroupId) => {
+        if (contentLevels[contentGroupId]) {
+          setContentLevels(contentGroupId, "pieces", (pieces) => {
+            if (!pieces.includes(data.id)) return pieces;
+
+            return pieces.filter((pieceId) => pieceId !== data.id);
+          });
+        }
       });
     }
 

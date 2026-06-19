@@ -156,7 +156,6 @@ const ContentPieceGroup: Component<ContentPieceGroupProps> = (props) => {
             try {
               const newContentPieceData = {
                 contentGroupId: props.contentGroup.id,
-                referenceId: columnContentLevel().pieces[0],
                 tags: [],
                 members: [],
                 title: ""

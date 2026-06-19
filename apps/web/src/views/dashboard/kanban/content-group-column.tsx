@@ -399,7 +399,6 @@ const ContentGroupColumn: Component<ContentGroupColumnProps> = (props) => {
               onClick={async () => {
                 const newContentPieceData = {
                   contentGroupId: props.contentGroup.id,
-                  referenceId: columnContentLevel().pieces[0],
                   tags: [],
                   members: [],
                   title: ""
