@@ -28,7 +28,8 @@ const membershipInviteResultType = z.object({
 });
 const acceptedInviteType = z.object({
   workspaceID: objectID().describe("ID of the workspace that was joined"),
-  workspaceName: z.string().describe("Name of the workspace that was joined")
+  workspaceName: z.string().describe("Name of the workspace that was joined"),
+  alreadyAccepted: z.boolean().optional().describe("Whether the invite was already accepted previously")
 });
 
 const membershipsRouter = base.prefix("/memberships").router({
@@ -240,14 +241,17 @@ const membershipsRouter = base.prefix("/memberships").router({
         userID: session.user.id
       });
 
-      await emitMembershipEvent(result.workspaceID, {
-        action: "membership:add",
-        data: result.membership
-      });
+      if (!result.alreadyAccepted) {
+        await emitMembershipEvent(result.workspaceID, {
+          action: "membership:add",
+          data: result.membership
+        });
+      }
 
       return {
         workspaceID: result.workspaceID,
-        workspaceName: result.workspaceName
+        workspaceName: result.workspaceName,
+        alreadyAccepted: result.alreadyAccepted
       };
     })
 });

@@ -19,20 +19,47 @@ const acceptInvite = async (input: {
 }): Promise<{
   workspaceID: string;
   workspaceName: string;
+  alreadyAccepted?: boolean;
   membership: { id: string; userID: string; roleID: string };
 }> => {
   const tokenHash = createHash("sha256").update(input.token).digest("hex");
 
   const invite = await invitesDB.findOne({
-    token: tokenHash,
-    status: "pending"
+    token: tokenHash
   });
 
   if (!invite) {
     throw new ORPCError("BAD_REQUEST", { message: "Invalid or expired invite" });
   }
 
-  // Check expiration
+  if (invite.status === "accepted") {
+    const userID = new ObjectId(input.userID);
+    const workspace = await workspacesDB.findOne({ _id: invite.workspaceID });
+    const existingMembership = await membershipDB.findOne({
+      userID,
+      workspaceID: invite.workspaceID
+    });
+
+    if (existingMembership && workspace) {
+      return {
+        workspaceID: toWorkspaceID(workspace._id),
+        workspaceName: workspace.name,
+        alreadyAccepted: true,
+        membership: {
+          id: toMembershipID(existingMembership._id),
+          userID: toUserID(existingMembership.userID),
+          roleID: toRoleID(existingMembership.roleID)
+        }
+      };
+    }
+
+    throw new ORPCError("BAD_REQUEST", { message: "This invite has already been used" });
+  }
+
+  if (invite.status === "expired") {
+    throw new ORPCError("BAD_REQUEST", { message: "Invite has expired" });
+  }
+
   if (invite.expiresAt < new Date()) {
     await invitesDB.updateOne({ _id: invite._id }, { $set: { status: "expired" } });
 
@@ -59,19 +86,18 @@ const acceptInvite = async (input: {
     });
   }
 
-  // Check if user already has a membership in this workspace
   const existingMembership = await membershipDB.findOne({
     userID,
     workspaceID: invite.workspaceID
   });
 
   if (existingMembership) {
-    // Mark invite as accepted but don't create duplicate membership
     await invitesDB.updateOne({ _id: invite._id }, { $set: { status: "accepted" } });
 
     return {
       workspaceID: toWorkspaceID(workspace._id),
       workspaceName: workspace.name,
+      alreadyAccepted: true,
       membership: {
         id: toMembershipID(existingMembership._id),
         userID: toUserID(existingMembership.userID),
@@ -80,7 +106,6 @@ const acceptInvite = async (input: {
     };
   }
 
-  // Create membership
   const membershipID = new ObjectId();
   await membershipDB.insertOne({
     _id: membershipID,
@@ -89,10 +114,8 @@ const acceptInvite = async (input: {
     roleID: invite.roleID
   });
 
-  // Mark invite as accepted
   await invitesDB.updateOne({ _id: invite._id }, { $set: { status: "accepted" } });
 
-  // Update user's current workspace
   await usersDB.updateOne({ _id: userID }, { $set: { currentWorkspaceID: invite.workspaceID } });
 
   await Auth.invalidateSessionData({

@@ -8,9 +8,10 @@ import { ORPCError } from "@orpc/client";
 const InvitePage: Component = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [status, setStatus] = createSignal<"loading" | "success" | "error">("loading");
+  const [status, setStatus] = createSignal<"loading" | "success" | "already-accepted" | "error">("loading");
   const [errorMessage, setErrorMessage] = createSignal("Something went wrong");
   const [workspaceName, setWorkspaceName] = createSignal<string | null>(null);
+  const [workspaceID, setWorkspaceID] = createSignal<string | null>(null);
   const redirectTarget = createMemo(() => `${location.pathname}${location.search}${location.hash}`);
   const signInLink = createMemo(() => appendRedirectTo("/auth/sign-in", redirectTarget()));
   const switchAccountLink = createMemo(() =>
@@ -60,8 +61,15 @@ const InvitePage: Component = () => {
       }
 
       setWorkspaceName(result.workspaceName);
-      setStatus("success");
-      setTimeout(() => navigate(`/${result.workspaceID}/`), 1600);
+      setWorkspaceID(result.workspaceID);
+
+      if (result.alreadyAccepted) {
+        setStatus("already-accepted");
+        setTimeout(() => navigate(`/${result.workspaceID}/`), 1600);
+      } else {
+        setStatus("success");
+        setTimeout(() => navigate(`/${result.workspaceID}/`), 1600);
+      }
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
       setStatus("error");
@@ -82,6 +90,15 @@ const InvitePage: Component = () => {
             <span class="text-sm text-gray-400 dark:text-gray-500">
               <Show when={workspaceName()} fallback="Redirecting to your workspace...">
                 {(name) => <>Redirecting you to {name()}...</>}
+              </Show>
+            </span>
+          </Match>
+          <Match when={status() === "already-accepted"}>
+            <div class="h-12 w-12 i-lucide:check-circle text-blue-500" />
+            <span class="text-lg font-medium">Already a member</span>
+            <span class="text-sm text-gray-400 dark:text-gray-500">
+              <Show when={workspaceName()} fallback="Redirecting to your workspace...">
+                {(name) => <>You've already joined {name()}. Redirecting...</>}
               </Show>
             </span>
           </Match>
